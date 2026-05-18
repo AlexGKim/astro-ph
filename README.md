@@ -60,6 +60,38 @@ Example for testing without sending an email:
 PYTHONPATH=src python src/main.py --email your.email@example.com --dry-run
 ```
 
+## Automated Scheduling (macOS launchctl)
+
+To run this script automatically on a daily schedule via macOS `launchctl`, a plist file is provided at `~/Library/LaunchAgents/com.akim.astroph.plist`. 
+
+**To activate the daily job:**
+```bash
+launchctl load ~/Library/LaunchAgents/com.akim.astroph.plist
+```
+
+**To deactivate:**
+```bash
+launchctl unload ~/Library/LaunchAgents/com.akim.astroph.plist
+```
+
+**To check status:**
+```bash
+launchctl list com.akim.astroph
+```
+
+**To manually trigger a run:**
+```bash
+launchctl start com.akim.astroph
+```
+
+**To reload after config changes:**
+```bash
+launchctl unload ~/Library/LaunchAgents/com.akim.astroph.plist
+launchctl load ~/Library/LaunchAgents/com.akim.astroph.plist
+```
+
+The job is configured to run daily at **02:00 UTC** to ensure papers fall within the 24-hour search window. Output is logged to `astro-ph-cron.log`.
+
 ## Testing
 
 To run the unit tests, ensure you are in the project root and run:
