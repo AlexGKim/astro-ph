@@ -89,3 +89,28 @@ def test_prompt_includes_profile_and_authors(mock_papers):
 
 def test_repo_interest_profile_exists():
     assert "Not interested" in load_interests()
+
+
+def test_load_examples_and_prompt(tmp_path):
+    from llm_filter import load_examples
+    path = tmp_path / "votes.csv"
+    path.write_text(
+        "date,arxiv_id,vote,title\n"
+        "2026-11-01,1,Want,Old SN paper\n"
+        "2026-12-11,2,skip,Neutrino   masses\n"
+        "2026-12-11,3,Maybe,Lya forest\n"
+    )
+    examples = load_examples(str(path))
+    assert examples == {"Want": ["Old SN paper"], "Maybe": ["Lya forest"], "Skip": ["Neutrino masses"]}
+    prompt = _build_prompt("profile", [{"arxiv_id": "9", "title": "t", "abstract": "a"}], examples)
+    assert "Not wanted (should score 0-3):\n- Neutrino masses" in prompt
+    assert "<past_ratings>" in prompt
+
+
+def test_prompt_without_examples(mock_papers):
+    assert "past_ratings" not in _build_prompt("p", mock_papers, {"Want": [], "Maybe": [], "Skip": []})
+
+
+def test_repo_votes_load():
+    from llm_filter import load_examples
+    assert load_examples()["Want"]

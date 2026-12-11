@@ -1,0 +1,79 @@
+date,arxiv_id,vote,title
+2026-12-11,2612.16860,Want,A 1.1 km Baseline Quantum-Enhanced Optical Stellar Interferometer with Nanoradian Angular Resolution
+2026-12-11,2612.15168,Want,"Cosmological-Model-Independent $H_0$ from GWTC-5.0 Standard Sirens, Unanchored Type Ia Supernovae, and TDCOSMO Time-Delay Lenses"
+2026-12-11,2612.12937,Want,A systematic test of redshift-dependent luminosity evolution in Type Ia supernovae
+2026-12-11,2612.07861,Want,Robust Bayesian Time-Delay Inference through Posterior Repartitioning
+2026-12-11,2612.06929,Want,How Supernova Modeling Choices Project onto Cosmological Parameters
+2026-12-11,2612.16661,Want,SN 2026ahvu: Very early observations of a Type Ia supernova in NGC 1433
+2026-12-11,2612.13687,Maybe,"DESIgning the Multimodal Cosmos: constrained realization of CMB lensing, galaxy weak lensing, and kSZ from neural reconstruction of DESI DR1 LRGs"
+2026-12-11,2612.12498,Maybe,Prospects of Detection of Strongly Lensed Gravitational Wave Sources with International Gravitational Wave Observatory Network of Five Detectors
+2026-12-11,2612.07714,Want,"Testing the quasar distance scale: calibration, redshift evolution, and cosmological implications"
+2026-12-11,2612.07462,Want,Quantifying the local bulk flow anomaly with $Λ$CDM predictions
+2026-12-11,2612.16569,Skip,Total neutrino mass bounds and evidence for dynamical dark energy: dependence on parametrization and supernova sample
+2026-12-11,2612.16179,Maybe,platypus: Cosmological Field Level Inference and Rapid Mock Generation for the Ly$α$ Forest
+2026-12-11,2612.15935,Maybe,Testing Dynamical Dark Energy with the PRIYA-eBOSS Lyman-$α$ Forest Likelihood
+2026-12-11,2612.15681,Want,The ESPRESSO Redshift Drift Experiment. II. High-Fidelity Template of QSO J212540.96-171951.32's Lyman-α forest
+2026-12-11,2612.15473,Skip,Fast and differentiable integrals over products of Bessel functions for cosmological inference with pylevin
+2026-12-11,2612.13654,Skip,A model-independent likelihood for the DES 3x2pt analysis
+2026-12-11,2612.10665,Skip,Breaking Dark Energy Degeneracies with Fast Radio Bursts and Galaxy Clustering
+2026-12-11,2612.09545,Skip,Evidence for a relativistic dipole in galaxy clustering on linear scales
+2026-12-11,2612.09140,Maybe,"Constraints on interacting viscous dark matter in $w_0w_a$CDM Universe using DESI DR2, Pantheon+, cosmic chronometer, and CMB measurements"
+2026-12-11,2612.07817,Skip,The Robustness of Analytic Marginalization in Cosmology
+2026-12-11,2612.07022,Skip,Probing Neutrino Physics and Gravity with Large-Scale Structure and Beyond
+2026-12-11,2612.06413,Skip,Euclid Data Release (DR1). The flattening of dark matter haloes from galaxy-galaxy weak lensing
+2026-12-11,2612.17194,Skip,Phantom Dark Energy from Evolving Dark Matter Mass in light of Cosmological Data
+2026-12-11,2612.16156,Skip,Beyond halo mass: an oriented CMB lensing test of how DESI galaxies trace the cosmic web with ACT and DESI
+2026-12-11,2612.15432,Skip,Constraining the two-loop EFTofLSS dark matter counterterms with weak lensing
+2026-12-11,2612.14067,Skip,Probing the Diffuse Gamma-Ray Background with Neural Posterior Estimation and AEGIS
+2026-12-11,2612.12200,Skip,A Cross-Sample Consistency Test of Baryonic Feedback with Fast Radio Burst Dispersion Measures and the Kinematic Sunyaev-Zel'dovich Effect
+2026-12-11,2612.11253,Skip,Cosmological Constraints from Two-Point Clustering Statistics with Multiple Radial Binning Windows
+2026-12-11,2612.09538,Skip,Cosmological Neutrino-Mass Constraints across Dark-Energy Parameterizations
+2026-12-11,2612.09251,Skip,DESI Observationally Compatible String-inspired Gravity
+2026-12-11,2612.08590,Skip,"Measuring the diffuse baryon fraction with a 3$\times$2-point analysis of fast radio bursts, galaxies, and cosmic microwave background lensing"
+2026-12-11,2612.07753,Skip,Astrophysical rates of gravitational wave lensing by dark matter subhalos
+2026-12-11,2612.17110,Skip,Identifying Expert Labelling for Rubin Difference Detectives
+2026-12-11,2612.16172,Skip,Extending Pretrained Gravitational-Wave Inference to Higher-Dimensional Parameter Spaces
+2026-12-11,2612.15859,Want,Can peculiar flows drive apparent phantom dark energy?
+2026-12-11,2612.15641,Skip,Gravitational redshift analysis in galaxy clusters with GRAGAS
+2026-12-11,2612.14073,Skip,Gaia Data Release 4: The parallax and 3D geometry of the Large Magellanic Cloud
+2026-12-11,2612.12077,Skip,Phase Warping: An Efficient Method for Fitting Pulsation Light and Radial Velocity Curves. Application to Classical Cepheids
+2026-12-11,2612.11917,Skip,Primordial Non-Gaussianity with the 21-cm Power Spectrum: Forecasts for HERA
+2026-12-11,2612.11320,Maybe,Label-efficient active learning for early transient classification
+2026-12-11,2612.11182,Skip,CMB Secondary Measurements Rule Out Modified Cosmology for High-Redshift JWST Observations
+2026-12-11,2612.10168,Skip,From stellar winds to pair instability: the metallicity-dependent maximum black-hole mass from Gaia DR4 and DR5
+2026-12-11,2612.10087,Skip,Reversing the Roles of Signal and Noise: Modeling Noise in Astronomical Images without Paired Data
+2026-12-11,2612.08208,Skip,CHEX-MATE: Unveiling the connection between Cluster Mergers and Diffuse Radio Emission from Weak Lensing
+2026-12-11,2612.07969,Skip,Implications of Gaia DR4 proper motions for the dynamics of the Local Group
+2026-12-11,2612.07860,Skip,A persistent $τ$ension? Constraints on the CMB optical depth with kSZ power spectrum and trispectrum limits and the Ly$α$ forest
+2026-12-11,2612.07088,Skip,Imprint of Light Massive Relic (LiMR) distribution functions on nonlinear Structure Formation
+2026-12-11,2612.06687,Skip,A new response matrix construction of the $Q_0$ estimator
+2026-12-11,2612.06408,Skip,"The Multimessenger Treasure TROVE: A Community Tool for Quantitative, Real-time Vetting of Candidate Counterparts"
+2026-12-11,2612.17280,Skip,Reconstructing Cosmological Gravitational Wave Backgrounds with DECIGO under Foreground Uncertainty
+2026-12-11,2612.16093,Skip,Constraints on inflationary gravitational waves and their contribution to the NANOGrav signal
+2026-12-11,2612.15637,Skip,Bridging Imaging and Spectroscopy: A Probabilistic Multi-Modal Framework for Galaxy Property Inference
+2026-12-11,2612.13932,Skip,Synthetic Gaia DR4 Catalogs from Hydrodynamical Simulations
+2026-12-11,2612.13577,Skip,Constraining Einstein scalar Gauss Bonnet with Population Inference and Single Events
+2026-12-11,2612.12843,Skip,Probing the Epoch of Reionization by reconstructing the velocity contribution to the patchy kSZ signal from 21-cm maps
+2026-12-11,2612.10394,Skip,PhyTS: A Benchmark for Weak-Signal Recovery in Physics Time Series
+2026-12-11,2612.08246,Skip,"I Don't Think It's Gonna Be a Long, Long Time: Short Gamma-Ray Burst Observations Allow for Early Neutron Star Mergers"
+2026-12-11,2612.07674,Skip,Large-scale distribution of mass versus light in DESI DR1: a luminosity-weighted clustering search for the relative distribution of baryons and dark matter
+2026-12-11,2612.16183,Skip,Explaining dense perturbers in strong lensing with a small-scale-enhanced primordial power spectrum
+2026-12-11,2612.15636,Skip,A spur enters the fray: a new off-track feature in ATLAS--Aliqa Uma from Gaia DR4 and DES
+2026-12-11,2612.12707,Skip,Simulation-Based Expectation-Maximization with Diffusion Models for Inferring Structured Backgrounds in Astronomical Images
+2026-12-11,2612.11361,Skip,TEMPLATES: A Highly Magnified Point-Like Source with Significant Flux Asymmetry at z=1.6
+2026-12-11,2612.15383,Skip,A Latent Space for Amortised Bayesian Uncertainty Quantification and Evidence Evaluation in Interferometric Visibilities
+2026-12-11,2612.13847,Skip,Do black holes form inside successful explosions? Late-time mid-infrared observations disfavor fallback in nearby Type II supernovae
+2026-12-11,2612.14798,Skip,On the distances to the Galactic shell-like supernova remnants
+2026-12-11,2612.15999,Skip,Geometric Determination of Both Component Masses and Orbital Elements in PSR B1259-63/LS 2883
+2026-12-11,2612.15649,Skip,Following the blast: the impact of resolved supernovae on the ISM of high-redshift galaxies in the VESTRAL simulations
+2026-12-11,2612.13063,Maybe,Lorentz invariance violation search with flaring active galactic nuclei observations of the first Large-Sized Telescope of CTAO
+2026-12-11,2612.06429,Skip,From Photon Rings to Spacetime Curvature
+2026-12-11,2612.06406,Skip,Does the Jet of M87* Precess or Wobble?
+2026-12-11,2612.11043,Skip,Deep FAST HI Observations of Low-Column-Density Gas across the Disk-Circumgalactic Medium Transition of NGC 3198
+2026-12-11,2612.16662,Skip,The evolving inner discs of two FUor objects with optical interferometry
+2026-12-11,2612.11845,Skip,Fourier Frequency-Dependent Inter-Band X-ray Time Lags in the Blazar Mrk 421 Using AstroSat
+2026-12-11,2612.15057,Skip,Multiple dwarf galaxy systems in the Local Volume
+2026-12-11,2612.15469,Skip,Supernova emission of neutrinophilic dark fermions: self-consistent cooling bounds from free streaming to trapping
+2026-12-11,2612.07045,Skip,Runaway and High Velocity Stars from Black Hole-Binary Star Scattering
+2026-12-11,2612.14105,Skip,No scattering substructure detected in RadioAstron observations of quasars 0657+172 and 2209+236
+2026-12-11,2612.16513,Skip,The 86 GHz Ring-like Structure in M87 across Six Years of Global Millimeter VLBI Observations
