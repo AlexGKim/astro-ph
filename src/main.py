@@ -1,5 +1,6 @@
 import argparse
 import logging
+import random
 from datetime import datetime
 from dotenv import load_dotenv
 from email_client import get_gmail_service, send_email
@@ -17,6 +18,18 @@ logging.basicConfig(
 )
 
 load_dotenv()
+
+def pick_random_low(papers, scores, shown_ids, rng=random):
+    """One random paper that scored below the 'worth a look' bar, to surface
+    topics the profile does not cover yet. None if there is none."""
+    pool = []
+    for p in papers:
+        key = base_id(p["arxiv_id"])
+        entry = scores.get(key)
+        if entry and entry["score"] < MENTION_MIN and key not in shown_ids:
+            pool.append(dict(p, score=entry["score"], reason=entry["reason"]))
+    return rng.choice(pool) if pool else None
+
 
 # At most this many full-text summaries per email; extra high scorers are listed instead.
 MAX_SUMMARIES = 10
@@ -56,13 +69,15 @@ def build_digest(papers, note=None, date_label=None, vote_to=None):
     papers is None when arXiv could not be reached, [] when nothing is new.
     """
     date_label = date_label or datetime.now().strftime("%a %b %-d")
-    summarized, to_mention = [], []
+    summarized, to_mention, random_pick = [], [], None
     n_screened = len(papers or [])
 
     if papers:
         logging.info("Scoring papers with LLM...")
         scores = score_papers(papers)
         to_summarize, to_mention = rank_papers(papers, scores, load_watchlist())
+        shown = {base_id(p["arxiv_id"]) for p in to_summarize + to_mention}
+        random_pick = pick_random_low(papers, scores, shown)
         logging.info(
             f"{len(to_summarize)} papers to summarize, {len(to_mention)} to list: "
             f"{[p['arxiv_id'] for p in to_summarize]}"
@@ -84,8 +99,9 @@ def build_digest(papers, note=None, date_label=None, vote_to=None):
             note = note or "No paper scored high enough for a full summary today."
 
     subject = subject_line(date_label, len(summarized), len(to_mention), n_screened)
-    text = render_text(date_label, n_screened, summarized, to_mention, note)
-    html = render_html(date_label, n_screened, summarized, to_mention, note, vote_to=vote_to)
+    text = render_text(date_label, n_screened, summarized, to_mention, note, random_pick=random_pick)
+    html = render_html(date_label, n_screened, summarized, to_mention, note, vote_to=vote_to,
+                       random_pick=random_pick)
     return subject, text, html
 
 

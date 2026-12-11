@@ -181,3 +181,26 @@ def test_build_digest_nothing(mock_score, mock_wl):
 def test_build_digest_with_note():
     subject, text, html = build_digest(None, note="Could not reach arXiv", date_label="Mon")
     assert "Could not reach arXiv" in text and "Could not reach arXiv" in html
+
+
+def test_pick_random_low_excludes_shown_and_high():
+    import random as _r
+    from main import pick_random_low
+    papers = [_p(1), _p(2), _p(3), _p(4)]
+    scores = {
+        "2612.00001": {"score": 9, "reason": "a"},
+        "2612.00002": {"score": 2, "reason": "b"},
+        "2612.00003": {"score": 0, "reason": "c"},
+    }
+    picks = {pick_random_low(papers, scores, {"2612.00003"}, rng=_r.Random(i))["arxiv_id"] for i in range(20)}
+    assert picks == {"2612.00002v1"}
+    assert pick_random_low(papers, {"2612.00001": {"score": 9, "reason": "a"}}, set()) is None
+
+
+@patch("main.random.choice", side_effect=lambda pool: pool[0])
+@patch("main.load_watchlist", return_value=[])
+@patch("main.score_papers", return_value={"2612.00001": {"score": 1, "reason": "galaxies"}})
+def test_build_digest_includes_random_pick(mock_score, mock_wl, mock_choice):
+    subject, text, html = build_digest([_p(1)], date_label="Mon", vote_to="me@example.com")
+    assert "Random pick" in html and "T1" in html and "Not for me" in html
+    assert "Random pick (scored low):" in text

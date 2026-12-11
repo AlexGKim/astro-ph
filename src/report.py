@@ -96,7 +96,7 @@ def _card_html(paper, summary, vote_to=None):
     return head + body + why + buttons + "</div>"
 
 
-def render_html(date_label, n_screened, summarized, mentioned, note=None, vote_to=None):
+def render_html(date_label, n_screened, summarized, mentioned, note=None, vote_to=None, random_pick=None):
     """summarized: list of (paper, summary dict); mentioned: list of papers.
 
     vote_to: address the vote buttons draft to (your own); None leaves them out.
@@ -136,14 +136,31 @@ def render_html(date_label, n_screened, summarized, mentioned, note=None, vote_t
             for p in mentioned
         )
         out.append(f'<h3 style="margin:20px 0 6px">Also worth a look</h3><ul style="margin:0;padding-left:18px">{items}</ul>')
-    if vote_to and (summarized or mentioned):
+    if random_pick:
+        p = random_pick
+        abstract = p.get("abstract", "")
+        if len(abstract) > 400:
+            abstract = abstract[:400].rsplit(" ", 1)[0] + "…"
+        out.append(
+            f'<h3 style="margin:20px 0 4px">Random pick</h3>'
+            f'<div style="font-size:12px;color:{MUTED};margin-bottom:6px">One paper the filter scored low, chosen at random. '
+            "Vote 👍 if it is a topic you want more of.</div>"
+            f'<div style="border:1px dashed {BORDER};border-radius:8px;padding:10px 14px">'
+            f'<a href="{abs_link(p)}" style="color:{ACCENT};text-decoration:none;font-weight:600">{e(p["title"])}</a>'
+            f'<div style="font-size:12px;color:{MUTED};margin-top:2px">{e(_short_authors(p.get("authors", "")))}'
+            f' · score {p["score"]} — {e(p.get("reason", ""))}</div>'
+            f'<div style="font-size:13px;color:#374151;margin-top:6px">{e(abstract)}</div>'
+            + (f'<div style="margin-top:8px">{_vote_buttons(p, vote_to, small=True)}</div>' if vote_to else "")
+            + "</div>"
+        )
+    if vote_to and (summarized or mentioned or random_pick):
         out.append(f'<p style="margin-top:20px;font-size:12px;color:{MUTED}">The 👍/👎 buttons draft an email to '
                    "yourself; press Send and the next run records the vote in feedback/votes.csv.</p>")
     out.append("</div>")
     return "".join(out)
 
 
-def render_text(date_label, n_screened, summarized, mentioned, note=None):
+def render_text(date_label, n_screened, summarized, mentioned, note=None, random_pick=None):
     lines = [f"astro-ph digest · {date_label}", f"{n_screened} papers screened", ""]
     if note:
         lines += [note, ""]
@@ -159,4 +176,7 @@ def render_text(date_label, n_screened, summarized, mentioned, note=None):
     if mentioned:
         lines.append("Also worth a look:")
         lines += [f"- ({p['score']}) {p['title']} {abs_link(p)}" for p in mentioned]
+    if random_pick:
+        lines += ["", "Random pick (scored low):",
+                  f"- ({random_pick['score']}) {random_pick['title']} {abs_link(random_pick)}"]
     return "\n".join(lines)
