@@ -1,6 +1,7 @@
 """Renders the daily digest as an HTML email with a plain-text alternative."""
 
 from html import escape
+from urllib.parse import quote
 
 from arxiv_fetcher import base_id
 
@@ -32,11 +33,32 @@ def subject_line(date_label, n_read, n_skim, n_screened):
     return f"astro-ph {date_label}: {n_read} to read, {n_skim} to skim (of {n_screened})"
 
 
+VOTE_SUBJECT = "astro-ph vote: {vote} {arxiv_id}"
+
+
+def vote_link(to, vote, paper):
+    """A mailto: link that drafts a vote email to yourself; the next run reads it."""
+    subject = VOTE_SUBJECT.format(vote=vote, arxiv_id=base_id(paper["arxiv_id"]))
+    body = (f"Paper: {paper['title']}\n\nPress Send to record this vote. "
+            "The next nightly run reads it, saves it to feedback/votes.csv and archives this email.")
+    return f"mailto:{quote(to, safe='@')}?subject={quote(subject)}&body={quote(body)}"
+
+
+def _vote_buttons(paper, to, small=False):
+    if not to:
+        return ""
+    pad, size = ("1px 7px", "11px") if small else ("3px 10px", "12px")
+    style = (f"display:inline-block;padding:{pad};margin-right:6px;border:1px solid {BORDER};"
+             f"border-radius:12px;font-size:{size};color:#374151;text-decoration:none;white-space:nowrap")
+    return (f'<a href="{escape(vote_link(to, "want", paper))}" style="{style}">👍 More like this</a>'
+            f'<a href="{escape(vote_link(to, "skip", paper))}" style="{style}">👎 Not for me</a>')
+
+
 def _anchor(paper):
     return "p" + base_id(paper["arxiv_id"]).replace(".", "-").replace("/", "-")
 
 
-def _card_html(paper, summary):
+def _card_html(paper, summary, vote_to=None):
     e = escape
     head = (
         f'<div id="{_anchor(paper)}" style="border:1px solid {BORDER};border-radius:8px;padding:14px 16px;margin:14px 0">'
@@ -68,11 +90,17 @@ def _card_html(paper, summary):
             )
         body = "".join(parts)
     why = f'<div style="font-size:12px;color:{MUTED};margin-top:10px">Picked because: {e(paper.get("reason", ""))}</div>'
-    return head + body + why + "</div>"
+    buttons = _vote_buttons(paper, vote_to)
+    if buttons:
+        buttons = f'<div style="margin-top:10px">{buttons}</div>'
+    return head + body + why + buttons + "</div>"
 
 
-def render_html(date_label, n_screened, summarized, mentioned, note=None):
-    """summarized: list of (paper, summary dict); mentioned: list of papers."""
+def render_html(date_label, n_screened, summarized, mentioned, note=None, vote_to=None):
+    """summarized: list of (paper, summary dict); mentioned: list of papers.
+
+    vote_to: address the vote buttons draft to (your own); None leaves them out.
+    """
     e = escape
     n_watch = sum(1 for p, _ in summarized if p.get("watched"))
     stats = f"{n_screened} papers screened · {len(summarized)} summarized · {len(mentioned)} to skim"
@@ -98,14 +126,19 @@ def render_html(date_label, n_screened, summarized, mentioned, note=None):
             f'<tr style="text-align:left;color:{MUTED};font-size:12px"><th style="padding:4px 8px 4px 0">Score</th>'
             f'<th style="padding:4px 8px 4px 0">Paper</th><th style="padding:4px 0">Key number</th></tr>{rows}</table>'
         )
-        out.extend(_card_html(p, s) for p, s in summarized)
+        out.extend(_card_html(p, s, vote_to) for p, s in summarized)
     if mentioned:
         items = "".join(
             f'<li style="margin:4px 0"><a href="{abs_link(p)}" style="color:{ACCENT};text-decoration:none">{e(p["title"])}</a>'
-            f' <span style="color:{MUTED}">({p["score"]}) — {e(p.get("reason", ""))}</span></li>'
+            f' <span style="color:{MUTED}">({p["score"]}) — {e(p.get("reason", ""))}</span>'
+            + (f'<div style="margin:3px 0 8px">{_vote_buttons(p, vote_to, small=True)}</div>' if vote_to else "")
+            + "</li>"
             for p in mentioned
         )
         out.append(f'<h3 style="margin:20px 0 6px">Also worth a look</h3><ul style="margin:0;padding-left:18px">{items}</ul>')
+    if vote_to and (summarized or mentioned):
+        out.append(f'<p style="margin-top:20px;font-size:12px;color:{MUTED}">The 👍/👎 buttons draft an email to '
+                   "yourself; press Send and the next run records the vote in feedback/votes.csv.</p>")
     out.append("</div>")
     return "".join(out)
 

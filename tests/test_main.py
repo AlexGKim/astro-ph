@@ -5,6 +5,12 @@ from unittest.mock import patch, MagicMock
 from main import main
 
 
+@pytest.fixture(autouse=True)
+def no_vote_collection():
+    with patch("main.collect_votes", return_value=0) as m:
+        yield m
+
+
 @patch("main.fetch_daily_astroph_papers")
 @patch("main.argparse.ArgumentParser.parse_args")
 def test_main_no_papers_found(mock_parse_args, mock_fetch, caplog):

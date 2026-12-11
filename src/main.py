@@ -8,6 +8,7 @@ from llm_filter import MENTION_MIN, SUMMARY_MIN, load_interests, score_papers
 from report import render_html, render_text, subject_line
 from pdf_processor import download_and_extract_text
 from summarizer import summarize_paper
+from vote_inbox import collect_votes
 from watchlist import load_watchlist, watched_names
 
 # Set up basic logging
@@ -49,7 +50,7 @@ def rank_papers(papers, scores, watch_names):
     return to_summarize, to_mention
 
 
-def build_digest(papers, note=None, date_label=None):
+def build_digest(papers, note=None, date_label=None, vote_to=None):
     """Returns (subject, plain text, html) for the day's email.
 
     papers is None when arXiv could not be reached, [] when nothing is new.
@@ -84,7 +85,7 @@ def build_digest(papers, note=None, date_label=None):
 
     subject = subject_line(date_label, len(summarized), len(to_mention), n_screened)
     text = render_text(date_label, n_screened, summarized, to_mention, note)
-    html = render_html(date_label, n_screened, summarized, to_mention, note)
+    html = render_html(date_label, n_screened, summarized, to_mention, note, vote_to=vote_to)
     return subject, text, html
 
 
@@ -114,6 +115,15 @@ def main():
             logging.error(f"Gmail authentication failed: {e}")
             return
 
+    # Votes sent from earlier digests feed today's scoring
+    if service is not None:
+        try:
+            added = collect_votes(service)
+            if added:
+                logging.info(f"Recorded {added} vote(s) from your email.")
+        except Exception as e:
+            logging.error(f"Could not collect votes from email: {e}")
+
     logging.info("Fetching the latest astro-ph announcement from arXiv...")
     papers = fetch_daily_astroph_papers(debug=args.debug)
 
@@ -128,7 +138,7 @@ def main():
     else:
         logging.info(f"Found {len(papers)} papers to screen.")
 
-    subject, text, html = build_digest(papers, note)
+    subject, text, html = build_digest(papers, note, vote_to=args.email)
 
     if args.dry_run:
         logging.info("\n--- DRY RUN OUTPUT ---\n")

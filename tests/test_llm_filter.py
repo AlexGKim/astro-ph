@@ -114,3 +114,10 @@ def test_prompt_without_examples(mock_papers):
 def test_repo_votes_load():
     from llm_filter import load_examples
     assert load_examples()["Want"]
+
+
+def test_load_examples_latest_vote_wins(tmp_path):
+    from llm_filter import load_examples
+    path = tmp_path / "votes.csv"
+    path.write_text("date,arxiv_id,vote,title\n2026-12-11,1,Want,Paper one\n2026-12-12,1,Skip,Paper one\n2026-12-12,2,Skip,\n")
+    assert load_examples(str(path)) == {"Want": [], "Maybe": [], "Skip": ["Paper one"]}

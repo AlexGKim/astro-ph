@@ -48,10 +48,17 @@ def load_examples(path=VOTES_PATH):
         return examples
     with open(path, newline="") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: r.get("date", ""), reverse=True)
+    seen_ids = set()
     for row in rows:
+        # A later vote on the same paper replaces an earlier one
+        paper_id = row.get("arxiv_id", "").strip()
+        if paper_id and paper_id in seen_ids:
+            continue
+        seen_ids.add(paper_id)
         vote = row.get("vote", "").strip().capitalize()
-        if vote in examples and len(examples[vote]) < MAX_EXAMPLES_PER_VOTE[vote]:
-            examples[vote].append(" ".join(row.get("title", "").split()))
+        title = " ".join(row.get("title", "").split())
+        if title and vote in examples and len(examples[vote]) < MAX_EXAMPLES_PER_VOTE[vote]:
+            examples[vote].append(title)
     return examples
 
 
