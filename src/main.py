@@ -2,7 +2,7 @@ import argparse
 import logging
 from dotenv import load_dotenv
 from email_client import get_gmail_service, send_email
-from arxiv_fetcher import fetch_daily_astroph_papers
+from arxiv_fetcher import base_id, fetch_daily_astroph_papers, mark_seen
 from llm_filter import filter_papers
 from pdf_processor import download_and_extract_text
 from summarizer import summarize_paper
@@ -26,7 +26,7 @@ def main():
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="Run in debug mode (7 days window, no max results)",
+        help="Debug mode: screen the whole latest announcement, ignoring which papers were already reported",
     )
     args = parser.parse_args()
 
@@ -40,17 +40,19 @@ def main():
             logging.error(f"Gmail authentication failed: {e}")
             return
 
-    logging.info("Fetching latest astro-ph papers from arXiv API...")
+    logging.info("Fetching the latest astro-ph announcement from arXiv...")
     papers = fetch_daily_astroph_papers(debug=args.debug)
 
     final_report = ""
 
-    if not papers:
+    if papers is None:
+        logging.error("Could not reach arXiv; nothing to screen.")
+        final_report = "# Astro-ph Daily Summary\n\nThe job could not reach arXiv today, even after retrying. Today's papers will be screened on the next run if arXiv's feed still lists them."
+    elif not papers:
         logging.info("No recent astro-ph papers found.")
-        final_report = "# Astro-ph Daily Summary\n\nNo new astro-ph papers were submitted in the recent timeframe."
+        final_report = "# Astro-ph Daily Summary\n\nNo new astro-ph papers since the last report (arXiv does not announce on weekends)."
     else:
-        time_window = "7 days" if args.debug else "24 hours"
-        logging.info(f"Found {len(papers)} papers from the last {time_window}.")
+        logging.info(f"Found {len(papers)} papers to screen.")
 
         logging.info("Filtering papers with LLM...")
         matched_ids = filter_papers(papers)
@@ -60,8 +62,12 @@ def main():
             logging.info("No papers matched interests today.")
             final_report = "# Astro-ph Daily Summary\n\nNo papers matched your research interests today."
         else:
-            # Create a list of matched papers
-            matched_papers = [p for p in papers if p["arxiv_id"] in matched_ids]
+            # Match on IDs without version suffixes
+            matched_set = set(matched_ids)
+            matched_papers = [p for p in papers if base_id(p["arxiv_id"]) in matched_set]
+            unknown = matched_set - {base_id(p["arxiv_id"]) for p in papers}
+            if unknown:
+                logging.warning(f"LLM returned IDs not in today's list: {sorted(unknown)}")
 
             summaries = []
             for paper in matched_papers:
@@ -94,6 +100,9 @@ def main():
         )
         if result:
             logging.info("Email sent successfully!")
+            # Remember what was reported so the next run skips it
+            if papers and not args.debug:
+                mark_seen(papers)
         else:
             logging.error("Failed to send email.")
 

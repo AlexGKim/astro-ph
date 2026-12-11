@@ -103,3 +103,17 @@ def test_filter_papers_batching(mock_get_bedrock_client):
     # BATCH_SIZE + 1 papers total, -> 2 batches
     assert mock_client.converse.call_count == 2
     assert matched_ids == ["1", "21"]
+
+
+@patch("llm_filter.get_bedrock_client")
+def test_filter_papers_normalizes_versions(mock_get_bedrock_client):
+    mock_client = MagicMock()
+    mock_get_bedrock_client.return_value = mock_client
+    mock_client.converse.return_value = {
+        "output": {"message": {"content": [{"text": '["2612.05933", "2612.06208v1", "arXiv:2612.06208"]'}]}}
+    }
+    papers = [
+        {"arxiv_id": "2612.05933v1", "title": "A", "abstract": "x"},
+        {"arxiv_id": "2612.06208v1", "title": "B", "abstract": "y"},
+    ]
+    assert filter_papers(papers) == ["2612.05933", "2612.06208"]

@@ -4,6 +4,8 @@ import boto3
 import re
 from botocore.exceptions import BotoCoreError, ClientError
 
+from arxiv_fetcher import base_id
+
 logger = logging.getLogger(__name__)
 
 INTERESTS = """
@@ -35,7 +37,7 @@ def get_bedrock_client():
 
 
 def filter_papers(papers, model="us.anthropic.claude-haiku-4-5-20251001-v1:0"):
-    """Uses LLM to filter papers. Returns list of matched arXiv IDs."""
+    """Uses LLM to filter papers. Returns matched arXiv IDs, without version suffixes."""
     if not papers:
         return []
 
@@ -82,7 +84,12 @@ def filter_papers(papers, model="us.anthropic.claude-haiku-4-5-20251001-v1:0"):
                 content = match.group(0)
 
             matched_ids = json.loads(content)
-            all_matched_ids.extend(matched_ids)
+            # The model may drop or add a version suffix ("v1"), so compare
+            # IDs without it; otherwise matches are silently lost.
+            for raw_id in matched_ids:
+                normalized = base_id(raw_id)
+                if normalized not in all_matched_ids:
+                    all_matched_ids.append(normalized)
 
         except (BotoCoreError, ClientError) as e:
             logger.error(f"Bedrock API error: {e}")

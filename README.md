@@ -1,9 +1,9 @@
 # Astro-ph Daily Summarizer
 
-An automated Python script that queries the arXiv API for the latest `astro-ph` papers, uses Amazon Bedrock LLMs to filter papers matching your specific research interests, downloads and extracts the full text from the relevant PDFs, summarizes them, and sends you a clean Markdown report via email.
+An automated Python script that reads arXiv's latest `astro-ph` announcement, uses Amazon Bedrock LLMs to filter papers matching your specific research interests, downloads and extracts the full text from the relevant PDFs, summarizes them, and sends you a clean Markdown report via email.
 
 ## Features
-- **Automated Ingestion**: Fetches the last 24 hours of astrophysics papers (`cat:astro-ph*`) directly from the arXiv API.
+- **Automated Ingestion**: Reads the arXiv astro-ph RSS feed (https://rss.arxiv.org/rss/astro-ph), which lists every new paper and cross-list in the latest announcement. Papers already reported are remembered in `seen_ids.json`, so weekend runs do not repeat Friday's papers. Network requests to arXiv retry with growing waits on rate limits (403/429) and outages.
 - **Smart Filtering**: Uses Amazon Bedrock (Claude Haiku) to filter the incoming papers against your custom research interests.
 - **Full-Text Context**: Automatically downloads the PDF of matching papers and extracts the text using PyMuPDF.
 - **Expert Summarization**: Uses Amazon Bedrock (Claude Sonnet) to provide a structured summary (The Gist, Key Methodology, Main Findings, Limitations) based on the *full text* of the paper.
@@ -53,7 +53,7 @@ The very first time you run the script without `--dry-run`, it will open a brows
 ### Command Line Options
 - `--email` (required): The destination email address to send the final summary report.
 - `--dry-run` (optional): Process everything and print the final report to the console, but **do not** send the final email.
-- `--debug` (optional): Run in debug mode. Expands the arXiv search window to 7 days instead of 24 hours, and removes the max results limit to process larger batches.
+- `--debug` (optional): Screen the whole latest announcement, ignoring which papers were already reported, and do not update `seen_ids.json`.
 
 Example for testing without sending an email:
 ```bash
@@ -90,7 +90,7 @@ launchctl unload ~/Library/LaunchAgents/com.akim.astroph.plist
 launchctl load ~/Library/LaunchAgents/com.akim.astroph.plist
 ```
 
-The job is configured to run daily at **02:00 UTC** to ensure papers fall within the 24-hour search window. Output is logged to `astro-ph-cron.log`.
+The job runs daily at **02:00 local time** (launchd uses the Mac's time zone), after arXiv's 20:00 ET announcement. Output is logged to `astro-ph-cron.log`.
 
 ## Testing
 

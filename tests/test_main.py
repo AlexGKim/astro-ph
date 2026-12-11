@@ -69,3 +69,40 @@ def test_main_gmail_auth_failure(mock_parse_args, mock_get_gmail, caplog):
             main()
 
     assert "Gmail authentication failed" in caplog.text
+
+
+@patch("main.mark_seen")
+@patch("main.get_gmail_service")
+@patch("main.fetch_daily_astroph_papers")
+@patch("main.filter_papers")
+@patch("main.download_and_extract_text")
+@patch("main.summarize_paper")
+@patch("main.send_email")
+@patch("main.argparse.ArgumentParser.parse_args")
+def test_main_matches_ids_without_version_and_marks_seen(
+    mock_parse_args, mock_send, mock_summarize, mock_download, mock_filter,
+    mock_fetch, mock_get_gmail, mock_mark_seen,
+):
+    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False)
+    papers = [
+        {"arxiv_id": "2612.05933v1", "title": "A", "abstract": "x"},
+        {"arxiv_id": "2612.05932v1", "title": "B", "abstract": "y"},
+    ]
+    mock_fetch.return_value = papers
+    mock_filter.return_value = ["2612.05933"]
+    mock_download.return_value = "text"
+    mock_summarize.return_value = "## Summary A"
+    mock_send.return_value = True
+
+    main()
+
+    mock_download.assert_called_once_with("2612.05933v1")
+    mock_mark_seen.assert_called_once_with(papers)
+
+
+@patch("main.fetch_daily_astroph_papers", return_value=None)
+@patch("main.argparse.ArgumentParser.parse_args")
+def test_main_reports_fetch_failure(mock_parse_args, mock_fetch, capsys, caplog):
+    mock_parse_args.return_value = MagicMock(dry_run=True, email="t@example.com", debug=False)
+    main()
+    assert "could not reach arXiv" in capsys.readouterr().out

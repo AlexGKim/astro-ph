@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>astro-ph updates on arXiv.org</title>
+    <link>http://rss.arxiv.org/rss/astro-ph</link>
+    <description>astro-ph updates on the arXiv.org e-print archive.</description>
+    <atom:link href="http://rss.arxiv.org/rss/astro-ph" rel="self" type="application/rss+xml"/>
+    <docs>http://www.rssboard.org/rss-specification</docs>
+    <language>en-us</language>
+    <lastBuildDate>Fri, 11 Dec 2026 05:11:30 +0000</lastBuildDate>
+    <managingEditor>rss-help@arxiv.org</managingEditor>
+    <pubDate>Fri, 11 Dec 2026 00:00:00 -0500</pubDate>
+    <skipDays>
+      <day>Sunday</day>
+      <day>Saturday</day>
+    </skipDays>
+    <item>
+      <title>Galactic rotation curves from non-Dirichlet General Relativity without dark matter</title>
+      <link>https://arxiv.org/abs/2612.15602</link>
+      <description>arXiv:2612.15602v1 Announce Type: new 
+Abstract: We investigate whether the galactic mass discrepancy can arise from a non-Dirichlet variational principle of General Relativity (ND-GR), without introducing dark matter haloes or modifying the Einstein--Hilbert (EH) action. Treating a galaxy as a finite gravitational system, we develop a method of statistical coarse-graining of the canonical geometrical contributions and derive effective Einstein field equations with an additional geometrical source. In the stationary weak-field regime, this framework yields an effectively pressureless geometrical sector sourced by the observed baryonic matter distribution. We derive new solutions for the gravitational potential that predict galactic rotation curves. We test these predictions using 143 galaxies from the Spitzer Photometry and Accurate Rotation Curves (SPARC) database and compare them with cosmologically constrained and unconstrained Navarro-Frenk-White (NFW) dark matter halo models and Modified Newtonian Dynamics (MOND), using Bayesian evidence and goodness-of-fit statistics (posterior-averaged normalized $\chi^2$). The results show that ND-GR provides a favourable or competitive description of the galactic mass discrepancy across all twelve morphological classes in SPARC for the majority of galaxies. The cylindrical ND-GR model achieves a median $\chi^2\simeq1.03$, comparable to those of cosmologically constrained (1.24) and unconstrained (1.01) NFW halo models, and substantially smaller than that of MOND (2.42). Among the 108 galaxies fitted by ND-GR with $\chi^2&lt;2$, ND-GR is preferred or statistically competitive with both NFW models in approximately $90\%$ of cases and with MOND in approximately $70\%$ of cases. In a companion paper, we further investigate the ND-GR framework using Milky Way rotation-curve observations.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2612.15602v1</guid>
+      <category>astro-ph.GA</category>
+      <pubDate>Fri, 11 Dec 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>K. Sravan Kumar, Wolfgang J. R. Enzi, David Bacon</dc:creator>
+    </item><item>
+      <title>Phase-space relic density for a secluded dark sector with no large mass hierarchy</title>
+      <link>https://arxiv.org/abs/2612.15642</link>
+      <description>arXiv:2612.15642v1 Announce Type: cross 
+Abstract: Scenarios where the dark matter (DM) couples to the Standard Model through a lighter vector mediator have garnered considerable theoretical and experimental interest, but wide regions of the parameter space remain unconstrained, especially where the DM and mediator masses are both heavier than ~10 GeV. One important question is which regions in parameter space can accommodate the observed relic density; this question has not yet been studied in detail numerically for the case where the dark photon is only moderately lighter than the DM. In this work we close this gap for the case of a minimal model consisting of a Dirac fermion DM candidate $\chi$ coupled to a massive dark photon $Z_D$ through a dark U(1), with kinetic mixing providing the sole connection to the Standard Model, and $0.1 \leq m_{Z_D}/m_\chi &lt; 1$. We compute the relic abundance with DPhase, our publicly available solver for the full phase-space Boltzmann equations, evolving the phase-space distributions for both the DM and the mediator with no assumption that either remains thermally distributed. For $m_\chi$ = 10-100 GeV, we map the couplings that reproduce the observed abundance and show that several production mechanisms operate along the relic contour, spanning direct freeze-in to secluded freeze-out. We find that the momentum distributions moderately depart from thermal across parts of this parameter space, and that treatments evolving only the number density and a shared dark sector temperature can underestimate the abundance by up to 30% in the transitional regime between freeze-in and freeze-out. We show that while current terrestrial experiments have little sensitivity to the freeze-in regime, cosmological constraints (CMB and BBN) exclude portions of both the freeze-in and freeze-out branches, with the latter most strongly constrained at low DM masses.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2612.15642v1</guid>
+      <category>hep-ph</category>
+      <category>astro-ph.CO</category>
+      <pubDate>Fri, 11 Dec 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>cross</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>Charlotte Myers, Tracy R. Slatyer</dc:creator>
+    </item><item>
+      <title>Phase Quantization Study of Spatial Light Modulator for Extreme High-contrast Imaging</title>
+      <link>https://arxiv.org/abs/1609.04870</link>
+      <description>arXiv:1609.04870v4 Announce Type: replace 
+Abstract: Direct imaging of exoplanets by reflected starlight is extremely challenging due to the large luminosity ratio to the primary star. Wave-front control is a critical technique to attenuate the speckle noise in order to achieve an extremely high contrast. We present a phase quantization study of a spatial light modulator (SLM) for wave-front control to meet the contrast requirement of detection of a terrestrial planet in the habitable zone of a solar-type star. We perform the numerical simulation by employing the SLM with different phase accuracy and actuator numbers, which are related to the achievable contrast. We use an optimization algorithm to solve the quantization problems that is matched to the controllable phase step of the SLM. Two optical configurations are discussed with the SLM located before and after the coronagraph focal plane mask. The simulation result has constrained the specification for SLM phase accuracy in the above two optical configurations, which gives us a phase accuracy of 0.4/1000 and 1/1000 waves to achieve a contrast of 10^-10. Finally, we have demonstrated that an SLM with more actuators can deliver a competitive contrast performance on the order of 10^-10 in comparison to that by using a deformable mirror.</description>
+      <guid isPermaLink="false">oai:arXiv.org:1609.04870v4</guid>
+      <category>astro-ph.IM</category>
+      <category>astro-ph.EP</category>
+      <pubDate>Fri, 11 Dec 2026 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>replace</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <arxiv:DOI>10.3847/0004-637X/832/1/84</arxiv:DOI>
+      <arxiv:journal_reference>Jiangpei Dou and Deqing Ren 2016 ApJ 832 84</arxiv:journal_reference>
+      <dc:creator>Jiangpei Dou, Deqing Ren</dc:creator>
+    </item>
+  </channel>
+</rss>
