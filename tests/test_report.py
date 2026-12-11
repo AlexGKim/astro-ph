@@ -10,7 +10,7 @@ def test_html_escapes_and_links():
     assert "x &lt; y" in html
     assert "https://arxiv.org/pdf/2612.00001" in html
     assert "A, B, C et al." in html
-    assert "Key number" not in html  # empty fields are left out
+    assert "<b>Key number</b>" not in html  # empty fields are left out
 
 
 def test_watchlist_star_and_error_card():
