@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 import feedparser
@@ -30,6 +31,29 @@ def base_id(arxiv_id):
     return match.group(1) if match else text
 
 
+_ACCENTS = {"'": "\u0301", '"': "\u0308", "`": "\u0300", "^": "\u0302", "~": "\u0303",
+            "c": "\u0327", "v": "\u030c", "u": "\u0306", "=": "\u0304", ".": "\u0307"}
+_GREEK = {name: chr(code) for name, code in [
+    ("alpha", 945), ("beta", 946), ("gamma", 947), ("delta", 948), ("epsilon", 949),
+    ("zeta", 950), ("eta", 951), ("theta", 952), ("kappa", 954), ("lambda", 955),
+    ("mu", 956), ("nu", 957), ("xi", 958), ("pi", 960), ("rho", 961), ("sigma", 963),
+    ("tau", 964), ("phi", 966), ("chi", 967), ("psi", 968), ("omega", 969),
+    ("Gamma", 915), ("Delta", 916), ("Lambda", 923), ("Sigma", 931), ("Omega", 937)]}
+
+
+def clean_tex(text):
+    """Turn TeX accents (M\\"uller) and bare Greek commands ({\\alpha}) into Unicode."""
+    def accent(m):
+        return unicodedata.normalize("NFC", m.group(2) + _ACCENTS[m.group(1)])
+
+    text = re.sub(r"\\([\'\"`^~=.]|[cvu](?=[{ ]))\s*\{?([A-Za-z])\}?", accent, text)
+    text = re.sub(r"\{\\([A-Za-z]+)\}|\\([A-Za-z]+)\b",
+                  lambda m: _GREEK.get(m.group(1) or m.group(2), m.group(0)), text)
+    # Short math left with no TeX commands ($α$, $H_0$ stays) loses its dollars
+    text = re.sub(r"\$([^$\\_^{}]{1,12})\$", r"\1", text)
+    return text
+
+
 def _parse_description(description):
     """Split an RSS description into (versioned id, announce type, abstract)."""
     match = re.match(
@@ -55,9 +79,9 @@ def parse_feed(raw):
         papers.append(
             {
                 "arxiv_id": versioned_id or base_id(entry.get("link", "")),
-                "title": " ".join(str(entry.get("title", "")).split()),
+                "title": clean_tex(" ".join(str(entry.get("title", "")).split())),
                 "abstract": " ".join(abstract.split()),
-                "authors": " ".join(str(entry.get("author", "")).split()),
+                "authors": clean_tex(" ".join(str(entry.get("author", "")).split())),
             }
         )
     return papers

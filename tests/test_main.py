@@ -44,16 +44,20 @@ def test_main_happy_path(
     ]
     mock_filter.return_value = {"123": {"score": 8, "reason": "r"}}
     mock_download.return_value = "Extracted PDF text"
-    mock_summarize.return_value = "## Summary"
+    mock_summarize.return_value = {"tldr": "Short summary", "key_number": "", "why_it_matters": "",
+                                   "methods": "", "findings": [], "caveats": ""}
     mock_send.return_value = True
 
-    with patch.object(sys, "argv", ["main.py", "--email", "test@example.com"]):
+    with patch.object(sys, "argv", ["main.py", "--email", "test@example.com"]), \
+         patch("main.load_interests", return_value="x"), patch("main.load_watchlist", return_value=[]):
         main()
 
     mock_send.assert_called_once()
     args = mock_send.call_args[0]
     assert args[1] == "test@example.com"
-    assert "## Summary" in args[3]
+    assert "1 to read" in args[2]
+    assert "Short summary" in args[3]
+    assert "Short summary" in args[4] and "<div" in args[4]
 
 
 @patch("main.get_gmail_service")
@@ -91,10 +95,11 @@ def test_main_matches_ids_without_version_and_marks_seen(
     mock_fetch.return_value = papers
     mock_filter.return_value = {"2612.05933": {"score": 9, "reason": "r"}, "2612.05932": {"score": 2, "reason": "no"}}
     mock_download.return_value = "text"
-    mock_summarize.return_value = "## Summary A"
+    mock_summarize.return_value = {"tldr": "A"}
     mock_send.return_value = True
 
-    main()
+    with patch("main.load_interests", return_value="x"), patch("main.load_watchlist", return_value=[]):
+        main()
 
     mock_download.assert_called_once_with("2612.05933v1")
     mock_mark_seen.assert_called_once_with(papers)
@@ -104,11 +109,12 @@ def test_main_matches_ids_without_version_and_marks_seen(
 @patch("main.argparse.ArgumentParser.parse_args")
 def test_main_reports_fetch_failure(mock_parse_args, mock_fetch, capsys, caplog):
     mock_parse_args.return_value = MagicMock(dry_run=True, email="t@example.com", debug=False)
-    main()
+    with patch("main.open", create=True):
+        main()
     assert "could not reach arXiv" in capsys.readouterr().out
 
 
-from main import rank_papers, screen_and_report
+from main import build_digest, rank_papers
 
 
 def _p(i, authors="X. Y"):
@@ -138,25 +144,34 @@ def test_rank_papers_overflow_goes_to_mention():
     assert [p["arxiv_id"] for p in mention] == ["2612.00001v1"]
 
 
+@patch("main.load_interests", return_value="profile")
 @patch("main.load_watchlist", return_value=[])
-@patch("main.summarize_paper", return_value="## [T1](link)")
+@patch("main.summarize_paper", return_value={"tldr": "T1 short", "key_number": "H0 = 70", "why_it_matters": "SN",
+                                              "methods": "m", "findings": ["f1"], "caveats": ""})
 @patch("main.download_and_extract_text", side_effect=["text", ""])
 @patch("main.score_papers")
-def test_screen_and_report_layout(mock_score, mock_dl, mock_sum, mock_wl):
+def test_build_digest_layout(mock_score, mock_dl, mock_sum, mock_wl, mock_int):
     mock_score.return_value = {
         "2612.00001": {"score": 9, "reason": "core"},
         "2612.00002": {"score": 8, "reason": "good"},
         "2612.00003": {"score": 4, "reason": "maybe"},
     }
-    report = screen_and_report([_p(1), _p(2), _p(3)])
-    assert "## [T1](link)" in report
-    assert "*Why it was picked (score 9/10): core*" in report
-    assert "## Also worth a look" in report
-    assert "- [T2](https://arxiv.org/abs/2612.00002) (score 8): good (full text unavailable)" in report
-    assert "- [T3](https://arxiv.org/abs/2612.00003) (score 4): maybe" in report
+    subject, text, html = build_digest([_p(1), _p(2), _p(3)], date_label="Fri Dec 11")
+    assert subject == "astro-ph Fri Dec 11: 1 to read, 2 to skim (of 3)"
+    assert mock_sum.call_args.kwargs["interests"] == "profile"
+    assert "H0 = 70" in html and "Also worth a look" in html
+    assert "good (full text unavailable)" in html
+    assert "https://arxiv.org/abs/2612.00003" in text
 
 
 @patch("main.load_watchlist", return_value=[])
 @patch("main.score_papers", return_value={})
-def test_screen_and_report_nothing(mock_score, mock_wl):
-    assert "None of today's 2 papers matched" in screen_and_report([_p(1), _p(2)])
+def test_build_digest_nothing(mock_score, mock_wl):
+    subject, text, html = build_digest([_p(1), _p(2)], date_label="Mon")
+    assert "None of today's 2 papers matched" in text
+    assert subject.startswith("astro-ph Mon: 0 to read, 0 to skim")
+
+
+def test_build_digest_with_note():
+    subject, text, html = build_digest(None, note="Could not reach arXiv", date_label="Mon")
+    assert "Could not reach arXiv" in text and "Could not reach arXiv" in html

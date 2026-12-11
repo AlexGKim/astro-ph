@@ -1,9 +1,11 @@
 import argparse
 import logging
+from datetime import datetime
 from dotenv import load_dotenv
 from email_client import get_gmail_service, send_email
 from arxiv_fetcher import base_id, fetch_daily_astroph_papers, mark_seen
-from llm_filter import MENTION_MIN, SUMMARY_MIN, score_papers
+from llm_filter import MENTION_MIN, SUMMARY_MIN, load_interests, score_papers
+from report import render_html, render_text, subject_line
 from pdf_processor import download_and_extract_text
 from summarizer import summarize_paper
 from watchlist import load_watchlist, watched_names
@@ -17,10 +19,6 @@ load_dotenv()
 
 # At most this many full-text summaries per email; extra high scorers are listed instead.
 MAX_SUMMARIES = 10
-
-
-def abs_link(paper):
-    return f"https://arxiv.org/abs/{base_id(paper['arxiv_id'])}"
 
 
 def rank_papers(papers, scores, watch_names):
@@ -51,48 +49,50 @@ def rank_papers(papers, scores, watch_names):
     return to_summarize, to_mention
 
 
-def screen_and_report(papers):
-    """Scores papers, summarizes the best and returns the Markdown report."""
-    logging.info("Scoring papers with LLM...")
-    scores = score_papers(papers)
-    to_summarize, to_mention = rank_papers(papers, scores, load_watchlist())
-    logging.info(
-        f"{len(to_summarize)} papers to summarize, {len(to_mention)} to list: "
-        f"{[p['arxiv_id'] for p in to_summarize]}"
-    )
+def build_digest(papers, note=None, date_label=None):
+    """Returns (subject, plain text, html) for the day's email.
 
-    summaries = []
-    for paper in to_summarize:
-        logging.info(f"Processing PDF for {paper['arxiv_id']}...")
-        full_text = download_and_extract_text(paper["arxiv_id"])
-        if not full_text:
-            logging.warning(f"Could not extract text for {paper['arxiv_id']}")
-            paper["reason"] += " (full text unavailable)"
-            to_mention.insert(0, paper)
-            continue
-        logging.info(f"Summarizing {paper['arxiv_id']}...")
-        summary = summarize_paper(paper, full_text)
-        summaries.append(f"{summary}\n\n*Why it was picked (score {paper['score']}/10): {paper['reason']}*")
+    papers is None when arXiv could not be reached, [] when nothing is new.
+    """
+    date_label = date_label or datetime.now().strftime("%a %b %-d")
+    summarized, to_mention = [], []
+    n_screened = len(papers or [])
 
-    report = "# Astro-ph Daily Summary\n\n"
-    if not summaries and not to_mention:
-        return report + f"None of today's {len(papers)} papers matched your research interests."
-    if summaries:
-        report += "\n\n---\n\n".join(summaries)
-    else:
-        report += "No paper scored high enough for a full summary today."
-    if to_mention:
-        report += "\n\n---\n\n## Also worth a look\n\n" + "\n".join(
-            f"- [{p['title']}]({abs_link(p)}) (score {p['score']}): {p['reason']}"
-            for p in to_mention
+    if papers:
+        logging.info("Scoring papers with LLM...")
+        scores = score_papers(papers)
+        to_summarize, to_mention = rank_papers(papers, scores, load_watchlist())
+        logging.info(
+            f"{len(to_summarize)} papers to summarize, {len(to_mention)} to list: "
+            f"{[p['arxiv_id'] for p in to_summarize]}"
         )
-    return report
+        interests = load_interests()
+        for paper in to_summarize:
+            logging.info(f"Processing PDF for {paper['arxiv_id']}...")
+            full_text = download_and_extract_text(paper["arxiv_id"])
+            if not full_text:
+                logging.warning(f"Could not extract text for {paper['arxiv_id']}")
+                paper["reason"] += " (full text unavailable)"
+                to_mention.insert(0, paper)
+                continue
+            logging.info(f"Summarizing {paper['arxiv_id']}...")
+            summarized.append((paper, summarize_paper(paper, full_text, interests=interests)))
+        if not summarized and not to_mention:
+            note = note or f"None of today's {n_screened} papers matched your research interests."
+        elif not summarized:
+            note = note or "No paper scored high enough for a full summary today."
+
+    subject = subject_line(date_label, len(summarized), len(to_mention), n_screened)
+    text = render_text(date_label, n_screened, summarized, to_mention, note)
+    html = render_html(date_label, n_screened, summarized, to_mention, note)
+    return subject, text, html
 
 
 def main():
     parser = argparse.ArgumentParser(description="Astro-ph Daily Summarizer")
     parser.add_argument(
-        "--dry-run", action="store_true", help="Process but don't send final email"
+        "--dry-run", action="store_true",
+        help="Process but don't send the email; print it and save the HTML to last_digest.html",
     )
     parser.add_argument(
         "--email", type=str, required=True, help="Email address to send results to"
@@ -117,26 +117,28 @@ def main():
     logging.info("Fetching the latest astro-ph announcement from arXiv...")
     papers = fetch_daily_astroph_papers(debug=args.debug)
 
-    final_report = ""
-
+    note = None
     if papers is None:
         logging.error("Could not reach arXiv; nothing to screen.")
-        final_report = "# Astro-ph Daily Summary\n\nThe job could not reach arXiv today, even after retrying. Today's papers will be screened on the next run if arXiv's feed still lists them."
+        note = ("The job could not reach arXiv today, even after retrying. Today's papers "
+                "will be screened on the next run if arXiv's feed still lists them.")
     elif not papers:
         logging.info("No recent astro-ph papers found.")
-        final_report = "# Astro-ph Daily Summary\n\nNo new astro-ph papers since the last report (arXiv does not announce on weekends)."
+        note = "No new astro-ph papers since the last report (arXiv does not announce on weekends)."
     else:
         logging.info(f"Found {len(papers)} papers to screen.")
-        final_report = screen_and_report(papers)
+
+    subject, text, html = build_digest(papers, note)
 
     if args.dry_run:
         logging.info("\n--- DRY RUN OUTPUT ---\n")
-        print(final_report)
+        print(subject + "\n\n" + text)
+        with open("last_digest.html", "w") as f:
+            f.write(html)
+        logging.info("HTML version saved to last_digest.html")
     else:
         logging.info(f"Sending email to {args.email}...")
-        result = send_email(
-            service, args.email, "Your Astro-ph Daily Summary", final_report
-        )
+        result = send_email(service, args.email, subject, text, html)
         if result:
             logging.info("Email sent successfully!")
             # Remember what was reported so the next run skips it

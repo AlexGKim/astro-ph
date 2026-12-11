@@ -35,10 +35,12 @@ def get_gmail_service(token_path="token.json", creds_path="credentials.json"):
     return build("gmail", "v1", credentials=creds)
 
 
-def send_email(service, to_email, subject, body_text):
-    """Sends an email using the Gmail API."""
+def send_email(service, to_email, subject, body_text, body_html=None):
+    """Sends an email using the Gmail API, as HTML with a plain-text fallback if body_html is given."""
     message = EmailMessage()
     message.set_content(body_text)
+    if body_html:
+        message.add_alternative(body_html, subtype="html")
     message["To"] = to_email
     message["From"] = "me"
     message["Subject"] = subject

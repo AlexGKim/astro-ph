@@ -130,3 +130,13 @@ def test_send_email_error():
     result = send_email(mock_service, "me@example.com", "Test Subject", "Test Body")
 
     assert result is None
+
+
+def test_send_email_with_html():
+    import base64, email
+    service = MagicMock()
+    send_email(service, "me@example.com", "S", "plain", "<p>html</p>")
+    raw = service.users().messages().send.call_args.kwargs["body"]["raw"]
+    msg = email.message_from_bytes(base64.urlsafe_b64decode(raw))
+    assert msg.get_content_type() == "multipart/alternative"
+    assert [p.get_content_type() for p in msg.get_payload()] == ["text/plain", "text/html"]

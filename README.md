@@ -6,8 +6,8 @@ An automated Python script that reads arXiv's latest `astro-ph` announcement, us
 - **Automated Ingestion**: Reads the arXiv astro-ph RSS feed (https://rss.arxiv.org/rss/astro-ph), which lists every new paper and cross-list in the latest announcement. Papers already reported are remembered in `seen_ids.json`, so weekend runs do not repeat Friday's papers. Network requests to arXiv retry with growing waits on rate limits (403/429) and outages.
 - **Smart Filtering**: Uses Amazon Bedrock (Claude Haiku) to score each paper 0-10 against your interest profile, plus an always-include author watchlist.
 - **Full-Text Context**: Automatically downloads the PDF of matching papers and extracts the text using PyMuPDF.
-- **Expert Summarization**: Uses Amazon Bedrock (Claude Sonnet) to provide a structured summary (The Gist, Key Methodology, Main Findings, Limitations) based on the *full text* of the paper.
-- **Delivery**: Authenticates with Gmail to email the final Markdown report directly to you.
+- **Expert Summarization**: Uses Amazon Bedrock (Claude Sonnet) to summarize the *full text* of each top paper: a TL;DR, the key number, why it matters to you (from `interests.md`), then methods, findings and caveats.
+- **Delivery**: Emails an HTML digest (with a plain-text fallback) through Gmail: an at-a-glance table, one card per summarized paper, and an "Also worth a look" list. `--dry-run` saves the HTML to `last_digest.html`.
 
 ## Prerequisites
 - Python 3.10+

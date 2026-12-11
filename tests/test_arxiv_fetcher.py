@@ -74,3 +74,17 @@ def test_mark_seen_prunes_old_entries(tmp_path):
     mark_seen([{"arxiv_id": "2612.15602v1"}], path=path,
               now=datetime(2026, 12, 11, tzinfo=timezone.utc))
     assert load_seen_ids(path) == {"2612.00001": "2026-12-01", "2612.15602": "2026-12-11"}
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("Tom\\'as E. M\\\"uller-Bravo", "Tomás E. Müller-Bravo"),
+        ("Lyman-{\\alpha} forest", "Lyman-α forest"),
+        ("$\\Lambda$CDM and \\c{C}elik", "ΛCDM and Çelik"),
+        ("$H_0$ from SNe", "$H_0$ from SNe"),
+    ],
+)
+def test_clean_tex(raw, expected):
+    from arxiv_fetcher import clean_tex
+    assert clean_tex(raw) == expected
