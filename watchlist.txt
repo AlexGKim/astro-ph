@@ -6,9 +6,9 @@
 # "Kim" would match far too many papers.
 
 Alex G. Kim
+Eric V. Linder
 
 # Suggestions from your co-author list; remove the # to switch one on.
-# Eric V. Linder
 # Arman Shafieloo
 # Greg Aldering
 # David Rubin
