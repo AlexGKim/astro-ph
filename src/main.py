@@ -3,9 +3,10 @@ import logging
 from dotenv import load_dotenv
 from email_client import get_gmail_service, send_email
 from arxiv_fetcher import base_id, fetch_daily_astroph_papers, mark_seen
-from llm_filter import filter_papers
+from llm_filter import MENTION_MIN, SUMMARY_MIN, score_papers
 from pdf_processor import download_and_extract_text
 from summarizer import summarize_paper
+from watchlist import load_watchlist, watched_names
 
 # Set up basic logging
 logging.basicConfig(
@@ -13,6 +14,79 @@ logging.basicConfig(
 )
 
 load_dotenv()
+
+# At most this many full-text summaries per email; extra high scorers are listed instead.
+MAX_SUMMARIES = 10
+
+
+def abs_link(paper):
+    return f"https://arxiv.org/abs/{base_id(paper['arxiv_id'])}"
+
+
+def rank_papers(papers, scores, watch_names):
+    """Splits papers into (to summarize, to mention), best first.
+
+    Each paper dict gets "score" and "reason" keys. Papers by watched authors
+    are always summarized and come first.
+    """
+    ranked = []
+    for p in papers:
+        entry = scores.get(base_id(p["arxiv_id"]), {"score": 0, "reason": "not scored"})
+        paper = dict(p, score=entry["score"], reason=entry["reason"])
+        hits = watched_names(p, watch_names)
+        if hits:
+            paper["reason"] = f"Watchlist: {', '.join(hits)}. " + paper["reason"]
+        paper["watched"] = bool(hits)
+        ranked.append(paper)
+
+    ranked.sort(key=lambda p: (p["watched"], p["score"]), reverse=True)
+    for p in ranked:
+        logging.info(f"Score {p['score']:>2} {p['arxiv_id']}: {p['title'][:70]} | {p['reason']}")
+
+    top = [p for p in ranked if p["watched"] or p["score"] >= SUMMARY_MIN]
+    to_summarize, overflow = top[:MAX_SUMMARIES], top[MAX_SUMMARIES:]
+    to_mention = overflow + [
+        p for p in ranked if not p["watched"] and MENTION_MIN <= p["score"] < SUMMARY_MIN
+    ]
+    return to_summarize, to_mention
+
+
+def screen_and_report(papers):
+    """Scores papers, summarizes the best and returns the Markdown report."""
+    logging.info("Scoring papers with LLM...")
+    scores = score_papers(papers)
+    to_summarize, to_mention = rank_papers(papers, scores, load_watchlist())
+    logging.info(
+        f"{len(to_summarize)} papers to summarize, {len(to_mention)} to list: "
+        f"{[p['arxiv_id'] for p in to_summarize]}"
+    )
+
+    summaries = []
+    for paper in to_summarize:
+        logging.info(f"Processing PDF for {paper['arxiv_id']}...")
+        full_text = download_and_extract_text(paper["arxiv_id"])
+        if not full_text:
+            logging.warning(f"Could not extract text for {paper['arxiv_id']}")
+            paper["reason"] += " (full text unavailable)"
+            to_mention.insert(0, paper)
+            continue
+        logging.info(f"Summarizing {paper['arxiv_id']}...")
+        summary = summarize_paper(paper, full_text)
+        summaries.append(f"{summary}\n\n*Why it was picked (score {paper['score']}/10): {paper['reason']}*")
+
+    report = "# Astro-ph Daily Summary\n\n"
+    if not summaries and not to_mention:
+        return report + f"None of today's {len(papers)} papers matched your research interests."
+    if summaries:
+        report += "\n\n---\n\n".join(summaries)
+    else:
+        report += "No paper scored high enough for a full summary today."
+    if to_mention:
+        report += "\n\n---\n\n## Also worth a look\n\n" + "\n".join(
+            f"- [{p['title']}]({abs_link(p)}) (score {p['score']}): {p['reason']}"
+            for p in to_mention
+        )
+    return report
 
 
 def main():
@@ -53,42 +127,7 @@ def main():
         final_report = "# Astro-ph Daily Summary\n\nNo new astro-ph papers since the last report (arXiv does not announce on weekends)."
     else:
         logging.info(f"Found {len(papers)} papers to screen.")
-
-        logging.info("Filtering papers with LLM...")
-        matched_ids = filter_papers(papers)
-        logging.info(f"Found {len(matched_ids)} matching papers: {matched_ids}")
-
-        if not matched_ids:
-            logging.info("No papers matched interests today.")
-            final_report = "# Astro-ph Daily Summary\n\nNo papers matched your research interests today."
-        else:
-            # Match on IDs without version suffixes
-            matched_set = set(matched_ids)
-            matched_papers = [p for p in papers if base_id(p["arxiv_id"]) in matched_set]
-            unknown = matched_set - {base_id(p["arxiv_id"]) for p in papers}
-            if unknown:
-                logging.warning(f"LLM returned IDs not in today's list: {sorted(unknown)}")
-
-            summaries = []
-            for paper in matched_papers:
-                logging.info(f"Processing PDF for {paper['arxiv_id']}...")
-                full_text = download_and_extract_text(paper["arxiv_id"])
-
-                if not full_text:
-                    logging.warning(f"Could not extract text for {paper['arxiv_id']}")
-                    continue
-
-                logging.info(f"Summarizing {paper['arxiv_id']}...")
-                summary = summarize_paper(paper, full_text)
-                summaries.append(summary)
-
-            if not summaries:
-                logging.info("No summaries generated.")
-                final_report = "# Astro-ph Daily Summary\n\nCould not extract or summarize any of the matched papers today."
-            else:
-                final_report = "# Astro-ph Daily Summary\n\n" + "\n\n---\n\n".join(
-                    summaries
-                )
+        final_report = screen_and_report(papers)
 
     if args.dry_run:
         logging.info("\n--- DRY RUN OUTPUT ---\n")

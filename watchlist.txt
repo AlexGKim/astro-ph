@@ -1,0 +1,18 @@
+# Authors and collaborations whose papers are always included, whatever the
+# filter's score. One name per line, matched against the paper's author list
+# (case-insensitive, whole words). Lines starting with # are ignored.
+#
+# Write names as arXiv shows them, e.g. "Alex G. Kim". A short name such as
+# "Kim" would match far too many papers.
+
+Alex G. Kim
+
+# Suggestions from your co-author list; remove the # to switch one on.
+# Eric V. Linder
+# Arman Shafieloo
+# Greg Aldering
+# David Rubin
+# Cullan Howlett
+# Robin Kaiser
+# DESI Collaboration
+# LSST Dark Energy Science Collaboration

@@ -1,119 +1,91 @@
-import pytest
 import json
-from unittest.mock import patch, MagicMock
-from llm_filter import filter_papers, BATCH_SIZE
-from botocore.exceptions import ClientError, BotoCoreError
+from unittest.mock import MagicMock, patch
+
+import pytest
+from botocore.exceptions import BotoCoreError, ClientError
+
+from llm_filter import BATCH_SIZE, _build_prompt, load_interests, score_papers
 
 
 @pytest.fixture
 def mock_papers():
     return [
-        {"arxiv_id": "2405.00001", "title": "SN Ia Paper", "abstract": "Stuff"},
-        {"arxiv_id": "2405.00002", "title": "Galaxy Paper", "abstract": "Stuff"},
+        {"arxiv_id": "2405.00001v1", "title": "SN Ia Paper", "abstract": "Stuff", "authors": "A. B"},
+        {"arxiv_id": "2405.00002v1", "title": "Galaxy Paper", "abstract": "Stuff", "authors": "C. D"},
     ]
 
 
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers(mock_get_bedrock_client, mock_papers):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
-
-    mock_response = {"output": {"message": {"content": [{"text": '["2405.00001"]'}]}}}
-    mock_client.converse.return_value = mock_response
-
-    matched_ids = filter_papers(mock_papers)
-
-    assert matched_ids == ["2405.00001"]
-    mock_client.converse.assert_called_once()
+def reply(text):
+    return {"output": {"message": {"content": [{"text": text}]}}}
 
 
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers_markdown_stripping(mock_get_bedrock_client, mock_papers):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
+@pytest.fixture
+def client():
+    with patch("llm_filter.get_bedrock_client") as get_client:
+        mock = MagicMock()
+        get_client.return_value = mock
+        yield mock
 
-    # Test markdown block handling
-    mock_response = {
-        "output": {"message": {"content": [{"text": '```json\n["2405.00002"]\n```'}]}}
+
+def test_score_papers(client, mock_papers):
+    client.converse.return_value = reply(json.dumps([
+        {"id": "2405.00001v1", "score": 9, "reason": "SN Ia distances"},
+        {"id": "2405.00002v1", "score": 1, "reason": "galaxies"},
+    ]))
+    scores = score_papers(mock_papers, interests="SN Ia")
+    assert scores == {
+        "2405.00001": {"score": 9, "reason": "SN Ia distances"},
+        "2405.00002": {"score": 1, "reason": "galaxies"},
     }
-    mock_client.converse.return_value = mock_response
-
-    matched_ids = filter_papers(mock_papers)
-    assert matched_ids == ["2405.00002"]
 
 
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers_malformed_json(mock_get_bedrock_client, caplog, mock_papers):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
+def test_score_papers_normalizes_ids_and_clamps(client, mock_papers):
+    client.converse.return_value = reply(
+        'Here you go:\n```json\n[{"id": "arXiv:2405.00001", "score": 12.4, "reason": "x"},'
+        ' {"id": "2405.00002v2", "score": "bad"}]\n```'
+    )
+    scores = score_papers(mock_papers, interests="x")
+    assert scores == {"2405.00001": {"score": 10, "reason": "x"}}
 
-    # Test malformed JSON
-    mock_response = {
-        "output": {"message": {"content": [{"text": '["2405.00002"'}]}}
-    }  # missing closing bracket
-    mock_client.converse.return_value = mock_response
 
-    matched_ids = filter_papers(mock_papers)
-    assert matched_ids == []
+def test_score_papers_malformed_json(client, caplog, mock_papers):
+    client.converse.return_value = reply('[{"id": "2405.00002"')
+    assert score_papers(mock_papers, interests="x") == {}
     assert "Error decoding JSON" in caplog.text
 
 
 @pytest.mark.parametrize(
     "error_instance",
     [
-        ClientError(
-            {"Error": {"Code": "ThrottlingException", "Message": "Rate exceeded"}},
-            "Converse",
-        ),
+        ClientError({"Error": {"Code": "ThrottlingException", "Message": "Rate"}}, "Converse"),
         BotoCoreError(),
     ],
 )
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers_bedrock_error(
-    mock_get_bedrock_client, caplog, error_instance, mock_papers
-):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
-
-    mock_client.converse.side_effect = error_instance
-
-    matched_ids = filter_papers(mock_papers)
-    assert matched_ids == []
+def test_score_papers_bedrock_error(client, caplog, error_instance, mock_papers):
+    client.converse.side_effect = error_instance
+    assert score_papers(mock_papers, interests="x") == {}
     assert "Bedrock API error" in caplog.text
 
 
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers_batching(mock_get_bedrock_client):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
-
-    mock_response1 = {"output": {"message": {"content": [{"text": '["1"]'}]}}}
-    mock_response2 = {"output": {"message": {"content": [{"text": '["21"]'}]}}}
-
-    # Return response1 for first batch, response2 for second batch
-    mock_client.converse.side_effect = [mock_response1, mock_response2]
-
+def test_score_papers_batching(client):
+    client.converse.side_effect = [
+        reply('[{"id": "1", "score": 5, "reason": "a"}]'),
+        reply('[{"id": "21", "score": 8, "reason": "b"}]'),
+    ]
     papers = [
         {"arxiv_id": str(i), "title": f"Paper {i}", "abstract": "Stuff"}
         for i in range(1, BATCH_SIZE + 2)
     ]
-
-    matched_ids = filter_papers(papers)
-
-    # BATCH_SIZE + 1 papers total, -> 2 batches
-    assert mock_client.converse.call_count == 2
-    assert matched_ids == ["1", "21"]
+    scores = score_papers(papers, interests="x")
+    assert client.converse.call_count == 2
+    assert set(scores) == {"1", "21"}
 
 
-@patch("llm_filter.get_bedrock_client")
-def test_filter_papers_normalizes_versions(mock_get_bedrock_client):
-    mock_client = MagicMock()
-    mock_get_bedrock_client.return_value = mock_client
-    mock_client.converse.return_value = {
-        "output": {"message": {"content": [{"text": '["2612.05933", "2612.06208v1", "arXiv:2612.06208"]'}]}}
-    }
-    papers = [
-        {"arxiv_id": "2612.05933v1", "title": "A", "abstract": "x"},
-        {"arxiv_id": "2612.06208v1", "title": "B", "abstract": "y"},
-    ]
-    assert filter_papers(papers) == ["2612.05933", "2612.06208"]
+def test_prompt_includes_profile_and_authors(mock_papers):
+    prompt = _build_prompt("NO esoteric dark energy", mock_papers)
+    assert "NO esoteric dark energy" in prompt
+    assert "Authors: A. B" in prompt
+
+
+def test_repo_interest_profile_exists():
+    assert "Not interested" in load_interests()

@@ -1,30 +1,23 @@
 import json
 import logging
-import boto3
+import os
 import re
+
+import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 from arxiv_fetcher import base_id
 
 logger = logging.getLogger(__name__)
 
-INTERESTS = """
-- Supernova Cosmology
-- Type Ia Supernovae
-- Cosmological Constraints
-- Bayesian Inference in Cosmology
-- Time-Domain Astronomy (LSST, DECam)
-- Dark Energy Survey (DES)
-- Gravitational Lensing
-- Peculiar Velocities
-- Intensity Interferometry
-- Precision Probes of Cosmology
-- Hanbury Brown and Twiss
-"""
-
+INTERESTS_PATH = "interests.md"
 
 BATCH_SIZE = 20
 
+# Scores at or above SUMMARY_MIN get a full-text summary; scores from
+# MENTION_MIN up to that go in the "also worth a look" list.
+SUMMARY_MIN = 7
+MENTION_MIN = 4
 
 _bedrock_client = None
 
@@ -36,66 +29,96 @@ def get_bedrock_client():
     return _bedrock_client
 
 
-def filter_papers(papers, model="us.anthropic.claude-haiku-4-5-20251001-v1:0"):
-    """Uses LLM to filter papers. Returns matched arXiv IDs, without version suffixes."""
+def load_interests(path=INTERESTS_PATH):
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Interest profile {path} not found")
+    with open(path) as f:
+        return f.read()
+
+
+def _build_prompt(interests, batch):
+    papers_text = "\n".join(
+        f"ID: {p['arxiv_id']}\nTitle: {p['title']}\nAuthors: {p.get('authors', '')}\n"
+        f"Abstract: {p['abstract']}\n"
+        for p in batch
+    )
+    return f"""You are an expert astrophysicist screening today's astro-ph papers for a colleague.
+
+Here is the colleague's interest profile:
+<interests>
+{interests}
+</interests>
+
+Here are today's papers:
+<papers>
+{papers_text}
+</papers>
+
+Score EVERY paper from 0 to 10 for how much this colleague would want to read it:
+- 9-10: squarely in a core interest; they would be upset to miss it.
+- 7-8: clearly relevant to a core interest.
+- 4-6: touches a core or secondary interest; worth a glance.
+- 0-3: not relevant, or in the "not interested" list (score those 0-2 even when
+  keywords such as "dark energy" or "supernova" appear).
+
+Return ONLY a JSON array with one object per paper, in the order given:
+[{{"id": "2405.00001v1", "score": 8, "reason": "one short sentence"}}]
+"""
+
+
+def _parse_scores(content):
+    match = re.search(r"\[.*\]", content, re.DOTALL)
+    items = json.loads(match.group(0) if match else content)
+    scores = {}
+    for item in items:
+        if not isinstance(item, dict) or "id" not in item:
+            continue
+        try:
+            score = max(0, min(10, int(round(float(item.get("score", 0))))))
+        except (TypeError, ValueError):
+            continue
+        scores[base_id(item["id"])] = {
+            "score": score,
+            "reason": str(item.get("reason", "")).strip(),
+        }
+    return scores
+
+
+def score_papers(papers, interests=None, model="us.anthropic.claude-haiku-4-5-20251001-v1:0"):
+    """Scores each paper 0-10 against the interest profile.
+
+    Returns {base arXiv ID: {"score": int, "reason": str}}. Papers in a batch
+    that failed (API or JSON error) are missing from the result.
+    """
     if not papers:
-        return []
+        return {}
+    if interests is None:
+        interests = load_interests()
 
     client = get_bedrock_client()
-    all_matched_ids = []
+    all_scores = {}
 
-    # Process papers in batches of BATCH_SIZE to avoid context limits
     for i in range(0, len(papers), BATCH_SIZE):
         batch = papers[i : i + BATCH_SIZE]
-
-        prompt = f"""
-        You are an expert astrophysicist evaluating papers for a researcher.
-        The researcher's interests are:
-        {INTERESTS}
-        
-        Here is a list of papers from today's astro-ph:
-        """
-
-        for p in batch:
-            prompt += f"\nID: {p['arxiv_id']}\nTitle: {p['title']}\nAbstract: {p['abstract']}\n"
-
-        prompt += """
-        Based on the titles and abstracts, identify which papers align closely with the researcher's interests.
-        Return ONLY a JSON array of the matching ID strings.
-        Example: ["2405.00001", "2405.00003"]
-        """
-
         content = ""
         try:
             response = client.converse(
                 modelId=model,
-                messages=[
-                    {"role": "user", "content": [{"text": prompt}]},
-                ],
-                system=[{"text": "You output JSON arrays of strings."}],
-                inferenceConfig={"temperature": 0.0},
+                messages=[{"role": "user", "content": [{"text": _build_prompt(interests, batch)}]}],
+                system=[{"text": "You output JSON arrays of objects."}],
+                inferenceConfig={"temperature": 0.0, "maxTokens": 4096},
             )
-
             content = response["output"]["message"]["content"][0]["text"].strip()
-
-            # Robustly extract JSON array if there's conversational filler
-            match = re.search(r"\[.*\]", content, re.DOTALL)
-            if match:
-                content = match.group(0)
-
-            matched_ids = json.loads(content)
-            # The model may drop or add a version suffix ("v1"), so compare
-            # IDs without it; otherwise matches are silently lost.
-            for raw_id in matched_ids:
-                normalized = base_id(raw_id)
-                if normalized not in all_matched_ids:
-                    all_matched_ids.append(normalized)
-
+            all_scores.update(_parse_scores(content))
         except (BotoCoreError, ClientError) as e:
             logger.error(f"Bedrock API error: {e}")
             continue
-        except json.JSONDecodeError:
-            logger.error(f"Error decoding JSON: {content}")
+        except (json.JSONDecodeError, AttributeError) as e:
+            logger.error(f"Error decoding JSON ({e}): {content[:500]}")
             continue
 
-    return all_matched_ids
+        missing = [p["arxiv_id"] for p in batch if base_id(p["arxiv_id"]) not in all_scores]
+        if missing:
+            logger.warning(f"The model returned no score for: {missing}")
+
+    return all_scores

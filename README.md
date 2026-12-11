@@ -4,7 +4,7 @@ An automated Python script that reads arXiv's latest `astro-ph` announcement, us
 
 ## Features
 - **Automated Ingestion**: Reads the arXiv astro-ph RSS feed (https://rss.arxiv.org/rss/astro-ph), which lists every new paper and cross-list in the latest announcement. Papers already reported are remembered in `seen_ids.json`, so weekend runs do not repeat Friday's papers. Network requests to arXiv retry with growing waits on rate limits (403/429) and outages.
-- **Smart Filtering**: Uses Amazon Bedrock (Claude Haiku) to filter the incoming papers against your custom research interests.
+- **Smart Filtering**: Uses Amazon Bedrock (Claude Haiku) to score each paper 0-10 against your interest profile, plus an always-include author watchlist.
 - **Full-Text Context**: Automatically downloads the PDF of matching papers and extracts the text using PyMuPDF.
 - **Expert Summarization**: Uses Amazon Bedrock (Claude Sonnet) to provide a structured summary (The Gist, Key Methodology, Main Findings, Limitations) based on the *full text* of the paper.
 - **Delivery**: Authenticates with Gmail to email the final Markdown report directly to you.
@@ -37,7 +37,10 @@ An automated Python script that reads arXiv's latest `astro-ph` announcement, us
 
 ## Customizing Your Interests
 
-Currently, your research interests are configured in `src/llm_filter.py`. Open that file and edit the `INTERESTS` string to match your domain (e.g., specific cosmology probes, instrumentations, or phenomena).
+- `interests.md` is the interest profile the filter reads on every run: core interests, secondary interests, and what you are *not* interested in. Edit it in plain language.
+- `watchlist.txt` lists authors and collaborations whose papers are always summarized, whatever their score (one name per line, as arXiv shows it).
+
+Claude Haiku scores every paper from 0 to 10 with a one-line reason (logged in `astro-ph-cron.log`). Papers scoring 7+ (and watchlist papers) get full-text summaries, up to 10 a day; papers scoring 4-6 are listed under "Also worth a look". The thresholds are `SUMMARY_MIN` and `MENTION_MIN` in `src/llm_filter.py`.
 
 ## Usage
 
