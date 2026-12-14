@@ -6,6 +6,16 @@ from main import main
 
 
 @pytest.fixture(autouse=True)
+def stamp_in_tmp(tmp_path, monkeypatch):
+    """Keep the last-run stamp out of the repo while testing."""
+    import run_stamp
+    path = str(tmp_path / "last_run.json")
+    monkeypatch.setattr("main.load_last_success", lambda: run_stamp.load_last_success(path))
+    monkeypatch.setattr("main.save_success", lambda: run_stamp.save_success(path))
+    return path
+
+
+@pytest.fixture(autouse=True)
 def no_vote_collection():
     with patch("main.collect_votes", return_value=0) as m:
         yield m
@@ -15,7 +25,7 @@ def no_vote_collection():
 @patch("main.argparse.ArgumentParser.parse_args")
 def test_main_no_papers_found(mock_parse_args, mock_fetch, caplog):
     mock_parse_args.return_value = MagicMock(
-        dry_run=True, email="test@example.com", debug=False
+        dry_run=True, email="test@example.com", debug=False, catch_up=False
     )
     mock_fetch.return_value = []
 
@@ -43,7 +53,7 @@ def test_main_happy_path(
     mock_get_gmail,
 ):
     mock_parse_args.return_value = MagicMock(
-        dry_run=False, email="test@example.com", debug=False
+        dry_run=False, email="test@example.com", debug=False, catch_up=False
     )
     mock_fetch.return_value = [
         {"arxiv_id": "123", "title": "Test Paper", "abstract": "Stuff"}
@@ -70,7 +80,7 @@ def test_main_happy_path(
 @patch("main.argparse.ArgumentParser.parse_args")
 def test_main_gmail_auth_failure(mock_parse_args, mock_get_gmail, caplog):
     mock_parse_args.return_value = MagicMock(
-        dry_run=False, email="test@example.com", debug=False
+        dry_run=False, email="test@example.com", debug=False, catch_up=False
     )
     mock_get_gmail.side_effect = Exception("Credentials not found")
 
@@ -93,7 +103,7 @@ def test_main_matches_ids_without_version_and_marks_seen(
     mock_parse_args, mock_send, mock_summarize, mock_download, mock_filter,
     mock_fetch, mock_get_gmail, mock_mark_seen,
 ):
-    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False)
+    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False, catch_up=False)
     papers = [
         {"arxiv_id": "2612.05933v1", "title": "A", "abstract": "x"},
         {"arxiv_id": "2612.05932v1", "title": "B", "abstract": "y"},
@@ -114,7 +124,7 @@ def test_main_matches_ids_without_version_and_marks_seen(
 @patch("main.fetch_daily_astroph_papers", return_value=None)
 @patch("main.argparse.ArgumentParser.parse_args")
 def test_main_reports_fetch_failure(mock_parse_args, mock_fetch, capsys, caplog):
-    mock_parse_args.return_value = MagicMock(dry_run=True, email="t@example.com", debug=False)
+    mock_parse_args.return_value = MagicMock(dry_run=True, email="t@example.com", debug=False, catch_up=False)
     with patch("main.open", create=True):
         main()
     assert "could not reach arXiv" in capsys.readouterr().out
@@ -204,3 +214,46 @@ def test_build_digest_includes_random_pick(mock_score, mock_wl, mock_choice):
     subject, text, html = build_digest([_p(1)], date_label="Mon", vote_to="me@example.com")
     assert "Random pick" in html and "T1" in html and "Not for me" in html
     assert "Random pick (scored low):" in text
+
+
+@patch("main.get_gmail_service")
+@patch("main.fetch_daily_astroph_papers")
+@patch("main.argparse.ArgumentParser.parse_args")
+def test_catch_up_quits_when_today_already_sent(mock_parse_args, mock_fetch, mock_gmail, stamp_in_tmp):
+    import run_stamp
+    run_stamp.save_success(stamp_in_tmp)
+    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False, catch_up=True)
+    main()
+    mock_gmail.assert_not_called()
+    mock_fetch.assert_not_called()
+
+
+@patch("main.send_email")
+@patch("main.get_gmail_service")
+@patch("main.fetch_daily_astroph_papers", return_value=None)
+@patch("main.argparse.ArgumentParser.parse_args")
+def test_catch_up_sends_nothing_when_arxiv_unreachable(mock_parse_args, mock_fetch, mock_gmail, mock_send,
+                                                       stamp_in_tmp):
+    import os
+    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False, catch_up=True)
+    main()
+    mock_send.assert_not_called()
+    assert not os.path.exists(stamp_in_tmp)
+
+
+@patch("main.send_email", return_value=True)
+@patch("main.get_gmail_service")
+@patch("main.fetch_daily_astroph_papers", return_value=[])
+@patch("main.argparse.ArgumentParser.parse_args")
+def test_catch_up_run_records_success_and_notes_missed_days(mock_parse_args, mock_fetch, mock_gmail, mock_send,
+                                                             stamp_in_tmp):
+    import json
+    from datetime import date, timedelta
+    with open(stamp_in_tmp, "w") as f:
+        json.dump({"date": (date.today() - timedelta(days=3)).isoformat()}, f)
+    mock_parse_args.return_value = MagicMock(dry_run=False, email="t@example.com", debug=False, catch_up=True)
+    main()
+    text = mock_send.call_args[0][3]
+    assert "No digest went out on" in text
+    with open(stamp_in_tmp) as f:
+        assert json.load(f)["date"] == date.today().isoformat()

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.akim.astroph</string>
+    
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/akim/miniforge3/bin/python</string>
+        <string>src/main.py</string>
+        <string>--email</string>
+        <string>agkim@lbl.gov</string>
+        <string>--catch-up</string>
+    </array>
+    
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONPATH</key>
+        <string>src</string>
+        <!-- keeps the hourly checks from logging a Google library warning each time -->
+        <key>PYTHONWARNINGS</key>
+        <string>ignore::FutureWarning</string>
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/akim/Projects/astro-ph</string>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+
+    <!-- Catch-up: also start at login/boot and every hour. With the catch-up flag the
+         script quits at once if today's digest already went out, so a run
+         missed while the Mac was off or offline happens at the next start. -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StartInterval</key>
+    <integer>3600</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/akim/Projects/astro-ph/astro-ph-cron.log</string>
+    
+    <key>StandardErrorPath</key>
+    <string>/Users/akim/Projects/astro-ph/astro-ph-cron.log</string>
+</dict>
+</plist>
