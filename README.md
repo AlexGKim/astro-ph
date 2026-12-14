@@ -65,7 +65,7 @@ PYTHONPATH=src python src/main.py --email your.email@example.com --dry-run
 
 ## Automated Scheduling (macOS launchctl)
 
-To run this script automatically on a daily schedule via macOS `launchctl`, a plist file is provided at `~/Library/LaunchAgents/com.akim.astroph.plist`. 
+To run this script automatically on a daily schedule via macOS `launchctl`, the plist is kept in the repo at `launchd/com.akim.astroph.plist`; copy it to `~/Library/LaunchAgents/` before loading.
 
 **To activate the daily job:**
 ```bash
@@ -94,6 +94,8 @@ launchctl load ~/Library/LaunchAgents/com.akim.astroph.plist
 ```
 
 The job runs daily at **02:00 local time** (launchd uses the Mac's time zone), after arXiv's 20:00 ET announcement. Output is logged to `astro-ph-cron.log`.
+
+**Missed runs.** launchd also starts the job at login/boot and every hour, with `--catch-up`. That flag makes the script quit at once if today's digest already went out (recorded in `last_run.json`), so a run missed while the Mac was off, asleep or offline happens at the next start, and no day gets two emails. A catch-up start before 02:00 waits for the 02:00 run unless a whole day was missed. If arXiv or Gmail can't be reached, nothing is sent or recorded and the next hourly start tries again. When days were missed, the email says which; arXiv's feed only holds the latest announcement, so papers announced in between are not backfilled.
 
 ## Testing
 

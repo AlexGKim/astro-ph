@@ -9,3 +9,4 @@ credentials.json
 .worktrees/
 seen_ids.json*
 last_digest.html
+last_run.json*

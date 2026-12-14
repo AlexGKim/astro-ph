@@ -10,6 +10,7 @@ from report import render_html, render_text, subject_line
 from pdf_processor import download_and_extract_text
 from summarizer import summarize_paper
 from vote_inbox import collect_votes
+from run_stamp import load_last_success, missed_days, missed_note, save_success, should_run
 from watchlist import load_watchlist, watched_names
 
 # Set up basic logging
@@ -63,10 +64,11 @@ def rank_papers(papers, scores, watch_names):
     return to_summarize, to_mention
 
 
-def build_digest(papers, note=None, date_label=None, vote_to=None):
+def build_digest(papers, note=None, date_label=None, vote_to=None, preface=None):
     """Returns (subject, plain text, html) for the day's email.
 
     papers is None when arXiv could not be reached, [] when nothing is new.
+    preface: a line shown above everything else (e.g. days with no digest).
     """
     date_label = date_label or datetime.now().strftime("%a %b %-d")
     summarized, to_mention, random_pick = [], [], None
@@ -98,6 +100,8 @@ def build_digest(papers, note=None, date_label=None, vote_to=None):
         elif not summarized:
             note = note or "No paper scored high enough for a full summary today."
 
+    if preface:
+        note = f"{preface} {note}" if note else preface
     subject = subject_line(date_label, len(summarized), len(to_mention), n_screened)
     text = render_text(date_label, n_screened, summarized, to_mention, note, random_pick=random_pick)
     html = render_html(date_label, n_screened, summarized, to_mention, note, vote_to=vote_to,
@@ -119,7 +123,21 @@ def main():
         action="store_true",
         help="Debug mode: screen the whole latest announcement, ignoring which papers were already reported",
     )
+    parser.add_argument(
+        "--catch-up",
+        action="store_true",
+        help="For launchd's repeated starts: quit unless today's digest still has to go out. "
+             "If arXiv or Gmail can't be reached, send nothing and let the next start retry.",
+    )
     args = parser.parse_args()
+
+    last_sent = load_last_success()
+    if args.catch_up:
+        run, reason = should_run(last_sent)
+        if not run:
+            logging.info(f"Catch-up check: {reason}; nothing to do.")
+            return
+        logging.info(f"Catch-up check: {reason}; running.")
 
     # If we are actually sending an email, authenticate early to fail fast
     service = None
@@ -146,6 +164,9 @@ def main():
     note = None
     if papers is None:
         logging.error("Could not reach arXiv; nothing to screen.")
+        if args.catch_up:
+            logging.info("Sending nothing now; the next start will try again.")
+            return
         note = ("The job could not reach arXiv today, even after retrying. Today's papers "
                 "will be screened on the next run if arXiv's feed still lists them.")
     elif not papers:
@@ -154,7 +175,8 @@ def main():
     else:
         logging.info(f"Found {len(papers)} papers to screen.")
 
-    subject, text, html = build_digest(papers, note, vote_to=args.email)
+    preface = missed_note(missed_days(last_sent))
+    subject, text, html = build_digest(papers, note, vote_to=args.email, preface=preface)
 
     if args.dry_run:
         logging.info("\n--- DRY RUN OUTPUT ---\n")
@@ -167,6 +189,7 @@ def main():
         result = send_email(service, args.email, subject, text, html)
         if result:
             logging.info("Email sent successfully!")
+            save_success()
             # Remember what was reported so the next run skips it
             if papers and not args.debug:
                 mark_seen(papers)
